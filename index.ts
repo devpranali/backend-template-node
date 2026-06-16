@@ -1,6 +1,7 @@
 import bodyParser from "body-parser";
 import cors from "cors";
 import express, { type Express, type Request, type Response } from "express";
+import helmet from "helmet";
 import http from "http";
 import morgan from "morgan";
 
@@ -25,6 +26,30 @@ declare global {
 const port = Number(process.env.PORT) ?? 5000;
 
 const app: Express = express();
+
+const env = process.env.NODE_ENV ?? "development";
+const isProduction = env === "production" || env === "sandbox";
+
+app.use(
+  helmet({
+    // CSP can sometimes block local development tools, so we restrict it to production
+    contentSecurityPolicy: isProduction
+      ? {
+          directives: {
+            "default-src": ["'self'"],
+            "script-src": ["'self'", "'unsafe-inline'"],
+            "style-src": ["'self'", "'unsafe-inline'"],
+            "img-src": ["'self'", "data:", "https:"],
+          },
+        }
+      : false,
+    // Allows loading resources from other origins (useful for APIs)
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+    // Enable HSTS only in production
+    hsts: isProduction ? { maxAge: 31536000, includeSubDomains: true } : false,
+    referrerPolicy: { policy: "no-referrer" },
+  })
+);
 
 app.use(cors());
 app.use(bodyParser.urlencoded({ extended: false }));
